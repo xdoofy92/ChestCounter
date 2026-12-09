@@ -13,8 +13,11 @@ public sealed record Profile(string Key, string Name, int Matches, int Chests, D
 /// </summary>
 public static class Profiles
 {
-    /// <summary>Minimum Fortnite major version counted for Chapter 7 Mini Season (v43.X).</summary>
-    public const int MinFortniteMajorVersion = 43;
+    /// <summary>Minimum Fortnite major version counted: only the current season (v44.X) counts.</summary>
+    public const int MinFortniteMajorVersion = 44;
+
+    /// <summary>Start of the current season, for matches without a readable version (v44.00, after the Dec 5 event).</summary>
+    public static readonly DateTime SeasonStartUtc = new(2026, 12, 6, 0, 0, 0, DateTimeKind.Utc);
 
     /// <summary>
     /// Extracts the Fortnite major version from the engine branch string (e.g. "++Fortnite+Release-43.00" -> 43).
@@ -36,8 +39,8 @@ public static class Profiles
     }
 
     /// <summary>
-    /// True when the match belongs to Fortnite version v43.X (Chapter 7 Mini Season) or later.
-    /// Matches from earlier versions (e.g. v42, v41...) are excluded from statistics.
+    /// True when the match belongs to the current season (Fortnite v44.X) or later.
+    /// Matches from earlier versions (v43 and before) are kept in the history but excluded from statistics.
     /// </summary>
     public static bool IsSupportedVersion(MatchRecord? m)
     {
@@ -52,14 +55,36 @@ public static class Profiles
             return major.Value >= MinFortniteMajorVersion;
         }
 
-        // If GameVersion is missing or unparseable, check match date (v43.00 launched in November 2026).
+        // If GameVersion is missing or unparseable, check the match date against the season start.
         var when = m.MatchStartUtc ?? m.AnalyzedAtUtc;
-        if (when != default && when < new DateTime(2026, 11, 1, 0, 0, 0, DateTimeKind.Utc))
+        if (when != default && when < SeasonStartUtc)
         {
             return false;
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Once per season: the "chests before the counter" of every profile go back to 0, because only this season's
+    /// chests count now. A copy of the previous settings is saved first; if that fails nothing changes.
+    /// Returns true when values were actually cleared (to tell the player).
+    /// </summary>
+    public static bool ResetInitialChestsForSeason(Store store, Config config)
+    {
+        if (config.InitialChestsSeason >= MinFortniteMajorVersion)
+        {
+            return false;
+        }
+        var cleared = config.InitialChests.Values.Any(n => n > 0);
+        if (cleared)
+        {
+            store.BackupConfig(config, $"initial-chests-before-v{MinFortniteMajorVersion}");
+        }
+        config.InitialChests.Clear();
+        config.InitialChestsSeason = MinFortniteMajorVersion;
+        store.SaveConfig(config);
+        return cleared;
     }
 
     // Explicit standard BR playlists. Unknown modes fail closed; a chest alone proves nothing.
@@ -120,7 +145,7 @@ public static class Profiles
     /// <summary>Local day a match was played on.</summary>
     public static DateTime Day(MatchRecord m) => When(m).ToLocalTime().Date;
 
-    /// <summary>True when the match counts for statistics (version v43.X+ and respects the "count from" date setting).</summary>
+    /// <summary>True when the match counts for statistics (current season v44.X+ and respects the "count from" date setting).</summary>
     public static bool Counted(MatchRecord m, Config c) =>
         IsBattleRoyalePlaylist(m.Playlist) && IsSupportedVersion(m) && (c.CountFrom is not { } from || Day(m) >= from.Date);
 

@@ -259,8 +259,8 @@ public sealed class Tracker
             _data.Matches.RemoveAll(m => m.SessionId == record.SessionId);
             _data.ProcessedFiles[key] = "older version";
             _store.SaveData(_data);
-            return new Outcome(Skipped: L.T("versión anterior a v43 (Capítulo 7 Mini Temporada)",
-                "version prior to v43 (Chapter 7 Mini Season)"));
+            return new Outcome(Skipped: L.T("temporada anterior (antes de v44)",
+                "previous season (before v44)"));
         }
 
         var existing = _data.Matches.FirstOrDefault(m => m.SessionId == record.SessionId);
@@ -395,7 +395,7 @@ public sealed class Tracker
     }
 
     /// <summary>Reads the file (even while Fortnite writes it) and parses it on a lowest-priority background thread.</summary>
-    private MatchRecord Analyze(FileInfo file, TimeSpan timeout)
+    private MatchRecord Analyze(FileInfo file, TimeSpan timeout, bool allowPartial = false)
     {
         byte[] bytes;
         using (var fs = new FileStream(file.FullName, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete))
@@ -412,7 +412,14 @@ public sealed class Tracker
             {
                 using var ms = new MemoryStream(bytes, writable: false);
                 // The replays saved on a PC are those of its player: the replay owner is tracked (one profile per account).
-                result = new ReplayAnalyzer().Analyze(ms, file.Name, "");
+                var analyzer = new ReplayAnalyzer();
+                result = analyzer.Analyze(ms, file.Name, "");
+                if (analyzer.IsPartialReplay && !allowPartial)
+                {
+                    throw new InvalidDataException(L.T(
+                        "El replay está incompleto. Se conserva el historial y se volverá a leer cuando cambie el archivo.",
+                        "The replay is incomplete. History is preserved and the file will be retried when it changes."));
+                }
             }
             catch (Exception e)
             {
@@ -508,7 +515,7 @@ public sealed class Tracker
         MatchRecord record;
         try
         {
-            record = Analyze(file, TimeSpan.FromSeconds(60));
+            record = Analyze(file, TimeSpan.FromSeconds(60), allowPartial: true);
         }
         catch (Exception ex)
         {
@@ -547,6 +554,12 @@ public sealed class Tracker
         }
 
         var hadData = _data.Matches.Count > 0;
+        if (hadData)
+        {
+            // Save both the raw history and the settings that determine the displayed total before
+            // changing any analysis markers. If the snapshot fails, leave the migration untouched.
+            _store.BackupBeforeReanalysis(_data, _config, ReplayAnalyzer.CurrentVersion);
+        }
         foreach (var key in _data.ProcessedFiles.Where(kv => kv.Value != "skipped" && kv.Value != "other mode" && kv.Value != "older version").Select(kv => kv.Key).ToList())
         {
             _data.ProcessedFiles.Remove(key);

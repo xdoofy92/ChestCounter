@@ -13,6 +13,7 @@ internal static class Program
     {
         var output = Path.GetFullPath(args[0]);
         Directory.CreateDirectory(output);
+        _checks += ReplayRegressionChecks.Run(output, args.Length > 1 ? args[1] : null);
         var analyzer = new ReplayAnalyzer();
         var export = typeof(ReplayAnalyzer).GetMethod("OnExportRead", BindingFlags.Instance | BindingFlags.NonPublic)!;
         var searches = (System.Collections.IList)typeof(ReplayAnalyzer).GetField("_searches", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(analyzer)!;
@@ -69,7 +70,11 @@ internal static class Program
             Check(texts.All(text => !text!.Contains("{0}")), "Unformatted translation: " + code);
         }
         L.Use(originalLanguage);
-        Check(AppInfo.Version == new Version(2, 0, 29, 0), "Release version was not updated");
+        Check(AppInfo.Version == new Version(2, 0, 30, 0), "Release version was not updated");
+        Check(!Profiles.IsSupportedVersion(new MatchRecord { GameVersion = "++Fortnite+Release-43.10" }), "Previous season still counted");
+        Check(Profiles.IsSupportedVersion(new MatchRecord { GameVersion = "++Fortnite+Release-44.00" }), "Current season not counted");
+        Check(!Profiles.IsSupportedVersion(new MatchRecord { MatchStartUtc = new DateTime(2026, 11, 12, 19, 0, 0, DateTimeKind.Utc) }), "Unversioned previous-season match counted");
+        Check(Profiles.IsSupportedVersion(new MatchRecord { MatchStartUtc = new DateTime(2026, 12, 8, 18, 0, 0, DateTimeKind.Utc) }), "Unversioned current-season match excluded");
         foreach (var p in new[] { "Playlist_DefaultSolo", "Playlist_DefaultSquad", "Playlist_NoBuildBR_Trio", "Playlist_Trios", "Playlist_HabaneroBR_Solo" })
             Check(Profiles.IsBattleRoyalePlaylist(p), "BR rejected: " + p);
         foreach (var p in new string?[] { null, "", "Playlist_Creative", "Playlist_BlastBerry_Squad", "Playlist_Reload_Solo", "Playlist_DefaultSquad_LTM", "Playlist_Delulu", "Playlist_Festival" })
@@ -77,7 +82,7 @@ internal static class Program
         var own = new TreasureFind { Item = "Own reward", RawItem = "own" };
         var team = new TreasureFind { Item = "Team reward", Scope = "team", Finder = "Mate", RawItem = "team" };
         var nearby = new TreasureFind { Item = "Pirate Shop Access", Scope = "nearby", Finder = "Opponent", RawItem = "PirateShopAccess", Evidence = "recipient-handler" };
-        var match = new MatchRecord { Playlist = "Playlist_NoBuildBR_Squad", GameVersion = "++Fortnite+Release-43.10", PlayerName = "Test", EpicId = "test", ChestsOpened = 3,
+        var match = new MatchRecord { Playlist = "Playlist_NoBuildBR_Squad", GameVersion = "++Fortnite+Release-44.00", PlayerName = "Test", EpicId = "test", ChestsOpened = 3,
             TreasureFinds = new() { own }, NearbyTreasureFinds = new() { team, nearby }, Teammates = new() { new() { Name = "Mate", ChestsSeen = 4 } } };
         var config = new Config();
         Check(config.NeedsWelcome, "First-time user must see the welcome/changelog");
@@ -166,6 +171,10 @@ internal static class Program
             var changes = welcome.Controls.Cast<Control>().Single(c => c.Controls.OfType<Label>().Any(l => l.Text.StartsWith("•")));
             Check(creator.Top >= changes.Bottom, "Creator code must follow the changelog: " + code);
             Check(changes.Controls.OfType<Label>().Count(l => l.Text.StartsWith("•")) == 5, "Release notes missing: " + code);
+            var whatsNew = changes.Controls.OfType<Label>().Single(l => l.Text == L.T("Novedades de esta versión", "What's new in this version"));
+            var comingSoon = changes.Controls.OfType<Label>().SingleOrDefault(l => l.Font.Bold && l.Top < whatsNew.Top);
+            Check(comingSoon != null && !string.IsNullOrWhiteSpace(comingSoon.Text), "Coming-soon notice missing: " + code);
+            Check(code == "en" || comingSoon!.Text != "I'm working on something new. News coming soon!", "Coming-soon notice untranslated: " + code);
             Check(welcome.Controls.Cast<Control>().All(c => c.Right <= welcome.ClientSize.Width && c.Bottom <= welcome.ClientSize.Height), "Welcome layout overflow: " + code);
             foreach (var label in changes.Controls.OfType<Label>())
             {

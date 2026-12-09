@@ -172,6 +172,8 @@ internal static class Program
         var tracker = new Tracker(store, config, data);
         // Antes de cualquier escaneo: si no, los replays se analizarían dos veces.
         var reanalyzing = tracker.UpgradeIfNeeded();
+        // Nueva temporada: los "cofres antes del contador" de todos vuelven a 0 una sola vez (se guarda copia).
+        var initialReset = Profiles.ResetInitialChestsForSeason(store, config);
 
         // ---- Modo de línea de comandos -------------------------------------------------------------------
         if (once)
@@ -233,7 +235,12 @@ internal static class Program
 
         // ---- Ventana -------------------------------------------------------------------------------------
         var monitor = new ChestCounter.Monitor(store, config, data, tracker, dataDir) { AutoMode = auto };
-        if (reanalyzing)
+        if (initialReset)
+        {
+            monitor.SetNotice(L.T("Nueva temporada: los cofres antes del contador vuelven a 0. Puedes añadirlos en Ajustes.",
+                "New season: chests before the counter are back to 0. You can add them in Settings."));
+        }
+        else if (reanalyzing)
         {
             monitor.SetNotice(L.T("Nueva versión del análisis: se vuelven a leer los replays (sin duplicados).",
                 "New analysis version: the replays are read again (no duplicates)."));

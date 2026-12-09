@@ -209,6 +209,13 @@ public sealed class Config
     /// </summary>
     public Dictionary<string, int> InitialChests { get; set; } = new();
 
+    /// <summary>
+    /// Fortnite season (major version) the "chests before the counter" belong to. When a new season starts they are
+    /// reset to 0 once for everyone (see <see cref="Profiles.ResetInitialChestsForSeason"/>); afterwards each player
+    /// may enter them again. Null in configs written before 2.0.30.
+    /// </summary>
+    public int? InitialChestsSeason { get; set; }
+
     /// <summary>Add the ammo boxes, food boxes and loot cannons to the chest total (off by default).</summary>
     public bool CountAmmoBoxes { get; set; }
     public bool CountFoodBoxes { get; set; }
@@ -446,6 +453,26 @@ public sealed class Store
     /// <summary>A new history starts at the current analysis version (nothing to re-analyze).</summary>
     public TrackerData LoadData() => Load<TrackerData>(DataPath) ?? new TrackerData { AnalyzerVersion = ReplayAnalyzer.CurrentVersion };
     public void SaveData(TrackerData data) => Save(DataPath, data);
+
+    /// <summary>Restorable copy of the settings before a one-time change to them (e.g. a new season).</summary>
+    public string BackupConfig(Config config, string reason)
+    {
+        var folder = Path.Combine(Folder, "backups", $"{reason}-{DateTime.UtcNow:yyyyMMdd-HHmmssfff}-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        Save(Path.Combine(folder, "config.json"), config);
+        return folder;
+    }
+
+    /// <summary>Restorable snapshot before an analysis upgrade; each migration gets its own folder.</summary>
+    public string BackupBeforeReanalysis(TrackerData data, Config config, int nextAnalyzerVersion)
+    {
+        var folder = Path.Combine(Folder, "backups",
+            $"reanalysis-v{data.AnalyzerVersion}-to-v{nextAnalyzerVersion}-{DateTime.UtcNow:yyyyMMdd-HHmmssfff}-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        Save(Path.Combine(folder, "data.json"), data);
+        Save(Path.Combine(folder, "config.json"), config);
+        return folder;
+    }
 
     private static T? Load<T>(string path) where T : class
     {

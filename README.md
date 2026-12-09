@@ -59,7 +59,7 @@ La ventana se puede redimensionar y maximizar: todo crece en proporción.
 
 <p align="center"><img src="docs/welcome-2.0.29.png" alt="Mensaje personal y novedades de la versión 2.0.29" width="470"></p>
 
-Las estadísticas incluyen únicamente las playlists reconocidas de Battle Royale y Cero construcción (v43 o posterior). Ajustes también se puede redimensionar y maximizar.
+Las estadísticas incluyen únicamente las playlists reconocidas de Battle Royale y Cero construcción (solo la temporada actual, v44 o posterior). Ajustes también se puede redimensionar y maximizar.
 
 ## El informe
 

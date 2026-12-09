@@ -70,17 +70,22 @@ public sealed class ThanksDialog : Form
         var message = new Card { Location = new Point(Pad, y), Radius = 14, BackColor = Theme.Card };
         var my = 14;
         my = AddText(message, L.Big("releaseIntro",
-            "¡Última semana de tesoros! Gracias por compartir esta locura de cofres conmigo. Ojalá Golden Week nos dé esa alegría que falta.",
-            "One last week of treasure! Thanks for sharing this chest-opening adventure with me. I hope Golden Week brings us that lucky moment."),
-            Theme.Text(9f), Theme.Ink, 16, my, cardW - 32) + 14;
+            "¡Nueva temporada! ChestCounter ya lee sus repeticiones. Gracias por seguir abriendo cofres conmigo.",
+            "New season! ChestCounter already reads its replays. Thanks for opening chests with me."),
+            Theme.Text(9f), Theme.Ink, 16, my, cardW - 32) + 10;
+        // Aviso destacado: se está preparando algo nuevo.
+        my = AddText(message, L.Big("comingSoon",
+            "Estoy trabajando en algo nuevo. ¡Próximamente noticias!",
+            "I'm working on something new. News coming soon!"),
+            Theme.Text(9f, FontStyle.Bold), Theme.Amber, 16, my, cardW - 32) + 14;
         my = AddText(message, L.T("Novedades de esta versión", "What's new in this version"), Theme.Text(9f, FontStyle.Bold), Theme.Cyan, 16, my, cardW - 32) + 8;
         foreach (var change in new[]
         {
-            L.T("• Los cofres reabastecidos cuentan al volver a abrirlos.", "• Replenished chests count each time you reopen them."),
-            L.T("• Golden Week: todos los tesoros del 28/11 al 05/12.", "• Golden Week: all treasures from Nov 28 to Dec 5."),
-            L.T("• Trajes ×2 en la semana; ×15 en las horas del 28/11.", "• Outfits ×2 all week; ×15 in Nov 28 Treasure Hours."),
-            L.T("• Inicio en hora local y avisos según la fase del evento.", "• Local start time and notices for each event phase."),
-            L.T("• Información de Golden Week en los diez idiomas.", "• Golden Week information in all ten languages."),
+            L.T("• Compatible con las repeticiones de la nueva temporada.", "• Works with the new season's replays."),
+            L.T("• Solo cuentan los cofres de la temporada actual.", "• Only chests from the current season count."),
+            L.T("• Cofres antes del contador a 0; puedes añadirlos en Ajustes.", "• Chests before the counter reset to 0; add them in Settings."),
+            L.T("• Un replay incompleto ya no reduce tus cofres guardados.", "• An incomplete replay no longer lowers your saved chests."),
+            L.T("• Copia de seguridad del historial antes de reanalizarlo.", "• History backup before it is re-analyzed."),
         })
         {
             my = AddText(message, change, Theme.Text(9f), Theme.Ink, 16, my, cardW - 32) + 7;
